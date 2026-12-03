@@ -66,3 +66,23 @@ jobs:
         run: cargo install cargo-audit --locked || true
       - name: Security audit
         run: cargo audit || true
+
+  # gate: the org ruleset 13878864 requires a check named `gate` on every PR to main. It fails closed:
+  # every needed job must end `success` (failure, cancelled and skipped all fail).
+  gate:
+    name: gate
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [quality, security]
+    steps:
+      - name: Every blocking job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::a needed job ended $r"
+              exit 1
+            fi
+          done
+          echo "all needed jobs succeeded"
