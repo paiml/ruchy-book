@@ -430,7 +430,7 @@ lint:
 	@! grep -r "TODO\|FIXME\|HACK" tests/ 2>/dev/null || (echo "❌ BLOCKED: SATD comments found in tests" && exit 1)
 	@! grep -r "TODO\|FIXME\|HACK" src/ 2>/dev/null || (echo "❌ BLOCKED: SATD comments found in docs" && exit 1)
 	@echo "Checking for function keyword compliance (must use 'fun' not 'fn')..."
-	@! grep -r "^\s*fn " tests/*.ruchy 2>/dev/null || (echo "❌ BLOCKED: Use 'fun' keyword for Ruchy functions" && exit 1)
+	@! grep -r --include="*.ruchy" "^\s*fn " tests/ 2>/dev/null || (echo "❌ BLOCKED: Use 'fun' keyword for Ruchy functions" && exit 1)
 	@echo "Checking for vaporware documentation..."
 	@! grep -r "coming soon\|not yet implemented\|will be\|future release" src/ 2>/dev/null || (echo "❌ BLOCKED: Vaporware documentation found" && exit 1)
 	@echo "✅ All lint checks passed"
@@ -480,19 +480,28 @@ lint-markdown:
 	@found_broken_internal=0; \
 	for file in src/*.md; do \
 		if [ -f "$$file" ]; then \
-			grep -oE '\[([^]]+)\]\(([^)]+\.md[^)]*)\)' "$$file" 2>/dev/null | while IFS= read -r link; do \
-				target=$$(echo "$$link" | sed 's/.*(\([^)]*\)).*/\1/' | sed 's/#.*//'); \
-				if [ -n "$$target" ] && [ "$$target" != "*.md" ] && [ ! -f "src/$$target" ]; then \
-					if ! echo "$$target" | grep -q '^http' && ! echo "$$target" | grep -q '^\./' && [ "$$target" != "./README.md" ]; then \
-						echo "❌ Broken internal link in $$file: $$target"; \
-						found_broken_internal=1; \
+			if ! (grep -oE '\[([^]]+)\]\(([^)]+\.md[^)]*)\)' "$$file" 2>/dev/null || true) | { \
+				bad=0; \
+				while IFS= read -r link; do \
+					[ -n "$$link" ] || continue; \
+					target=$$(echo "$$link" | sed 's/.*(\([^)]*\)).*/\1/' | sed 's/#.*//'); \
+					if [ -n "$$target" ] && [ "$$target" != "*.md" ] && [ ! -f "src/$$target" ]; then \
+						if ! echo "$$target" | grep -q '^http' && ! echo "$$target" | grep -q '^\./' && [ "$$target" != "./README.md" ]; then \
+							echo "❌ Broken internal link in $$file: $$target"; \
+							bad=1; \
+						fi; \
 					fi; \
-				fi; \
-			done; \
+				done; \
+				exit $$bad; \
+			}; then \
+				found_broken_internal=1; \
+			fi; \
 		fi; \
 	done; \
 	if [ $$found_broken_internal -eq 0 ]; then \
 		echo "✅ No broken internal links found"; \
+	else \
+		exit 1; \
 	fi; \
 	echo ""
 	@echo "4️⃣ Running mdbook-linkcheck (if available)..."

@@ -7,8 +7,11 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ruchy-book-gate-tests.XXXXXX")"
 cleanup() {
-    if [ -n "${WORK_DIR:-}" ] && [ "$WORK_DIR" != "/" ] && [ -d "$WORK_DIR" ]; then
-        rm -rf "$WORK_DIR"
+    case "${WORK_DIR:-}" in
+        ""|"/"|"/tmp"|"/home"|"/root") return 0 ;;
+    esac
+    if [ -d "$WORK_DIR" ]; then
+        rm -rf "${WORK_DIR:?}"
     fi
 }
 trap cleanup EXIT
