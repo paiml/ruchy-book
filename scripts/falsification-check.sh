@@ -32,10 +32,40 @@ check_point() {
     fi
 }
 
+# Reuse of ruchy results: each subcommand runs once per example. The first call stores
+# its exit status, stdout and stderr; every later call replays all three, so a failed
+# result still fails when reused.
+RUCHY_CACHE_ROOT=""
+RUCHY_CACHE_DIR=""
+RUCHY_CACHE_SEQ=0
+
+ruchy_once() {
+    # usage: ruchy_once <timeout-seconds> <subcommand> [args...]
+    local secs="$1" sub="$2" slot rc
+    shift 2
+    [ -n "$RUCHY_CACHE_DIR" ] || return 1
+    slot="$RUCHY_CACHE_DIR/$sub"
+    if [ ! -f "$slot.rc" ]; then
+        timeout "$secs" "$RUCHY" "$sub" "$@" >"$slot.out" 2>"$slot.err"
+        echo $? >"$slot.rc"
+    fi
+    rc="$(cat "$slot.rc" 2>/dev/null)"
+    case "$rc" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    cat "$slot.out"
+    cat "$slot.err" >&2
+    return "$rc"
+}
+
 falsify_example() {
     local example="$1"
     local example_total=0
     local example_passed=0
+
+    RUCHY_CACHE_SEQ=$((RUCHY_CACHE_SEQ + 1))
+    RUCHY_CACHE_DIR="$RUCHY_CACHE_ROOT/$RUCHY_CACHE_SEQ"
+    mkdir -p "$RUCHY_CACHE_DIR" || exit 1
 
     echo ""
     echo "================================================================"
@@ -45,55 +75,55 @@ falsify_example() {
     # Category A: Syntactic Falsifiability (25 pts)
     echo ""
     echo "Category A: Syntactic Falsifiability (25 pts)"
-    check_point "A1: Parses without errors" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "A1: Parses without errors" "ruchy_once 10 check '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "A2: No lint warnings" "timeout 10 $RUCHY lint '$example' 2>&1 | grep -v 'warning'" 5 && example_passed=$((example_passed + 5))
+    check_point "A2: No lint warnings" "ruchy_once 10 lint '$example' 2>&1 | grep -v 'warning'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     check_point "A3: Consistent formatting" "timeout 10 $RUCHY fmt --check '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "A4: Valid identifiers" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "A4: Valid identifiers" "ruchy_once 10 check '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "A5: Balanced delimiters" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "A5: Balanced delimiters" "ruchy_once 10 check '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     # Category B: Semantic Falsifiability (25 pts)
     echo ""
     echo "Category B: Semantic Falsifiability (25 pts)"
-    check_point "B1: Type inference succeeds" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "B1: Type inference succeeds" "ruchy_once 10 check '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "B2: No undefined variables" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "B2: No undefined variables" "ruchy_once 10 check '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "B3: Correct function signatures" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "B3: Correct function signatures" "ruchy_once 10 check '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "B4: Valid return types" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "B4: Valid return types" "ruchy_once 10 check '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "B5: No dead code" "timeout 10 $RUCHY lint '$example' 2>&1 | grep -v 'dead'" 5 && example_passed=$((example_passed + 5))
+    check_point "B5: No dead code" "ruchy_once 10 lint '$example' 2>&1 | grep -v 'dead'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     # Category C: Execution Falsifiability (25 pts)
     echo ""
     echo "Category C: Execution Falsifiability (25 pts)"
-    check_point "C1: Runs without panic" "timeout 10 $RUCHY run '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "C1: Runs without panic" "ruchy_once 10 run '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "C2: Produces output" "timeout 10 $RUCHY run '$example' 2>&1 | head -1" 5 && example_passed=$((example_passed + 5))
+    check_point "C2: Produces output" "ruchy_once 10 run '$example' 2>&1 | head -1" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "C3: No infinite loops" "timeout 10 $RUCHY run '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "C3: No infinite loops" "ruchy_once 10 run '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "C4: Handles edge cases" "timeout 10 $RUCHY run '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "C4: Handles edge cases" "ruchy_once 10 run '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "C5: Memory safe" "timeout 10 $RUCHY run '$example'" 5 && example_passed=$((example_passed + 5))
+    check_point "C5: Memory safe" "ruchy_once 10 run '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     # Category D: Transpilation Falsifiability (15 pts)
@@ -102,10 +132,10 @@ falsify_example() {
     check_point "D1: Transpiles to Rust" "timeout 30 $RUCHY transpile '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "D2: Rust code compiles" "timeout 60 $RUCHY compile '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
+    check_point "D2: Rust code compiles" "ruchy_once 60 compile '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "D3: Transpiled output correct" "timeout 60 $RUCHY compile '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
+    check_point "D3: Transpiled output correct" "ruchy_once 60 compile '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     # Category E: Educational Falsifiability (10 pts)
@@ -121,7 +151,7 @@ falsify_example() {
     check_point "E3: Clear teaching goal" "true" 2 && example_passed=$((example_passed + 2))
     example_total=$((example_total + 2))
 
-    check_point "E4: Reproducible" "timeout 10 $RUCHY run '$example' >/dev/null 2>&1" 2 && example_passed=$((example_passed + 2))
+    check_point "E4: Reproducible" "ruchy_once 10 run '$example' >/dev/null 2>&1" 2 && example_passed=$((example_passed + 2))
     example_total=$((example_total + 2))
 
     echo ""
@@ -163,6 +193,14 @@ if [ $# -eq 0 ]; then
     echo "       $0 test/ch*/*.ruchy"
     exit 1
 fi
+
+RUCHY_CACHE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/ruchy-falsif.XXXXXX")" || exit 1
+cleanup_ruchy_cache() {
+    if [ -n "$RUCHY_CACHE_ROOT" ] && [ -d "$RUCHY_CACHE_ROOT" ]; then
+        rm -rf "${RUCHY_CACHE_ROOT:?}"
+    fi
+}
+trap cleanup_ruchy_cache EXIT
 
 MISSING=0
 for example in "$@"; do
