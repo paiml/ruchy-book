@@ -482,13 +482,13 @@ lint-markdown:
 		[ -e "$$file" ] || [ -L "$$file" ] || continue; \
 		count=$$((count + 1)); \
 		if [ ! -f "$$file" ]; then echo "❌ Cannot read $$file (not a regular file: dangling symlink or directory)"; bad=1; continue; fi; \
-		rc=0; links=$$(grep -oE '\[([^]]+)\]\(([^)]+\.md[^)]*)\)' "$$file") || rc=$$?; \
+		rc=0; links=$$(grep -oE '\[([^]]*)\]\(([^)]+\.md[^)]*)\)' "$$file") || rc=$$?; \
 		if [ $$rc -gt 1 ]; then echo "❌ Cannot search $$file (grep exit $$rc)"; bad=1; continue; fi; \
 		printf '%s\n' "$$links" | { \
 			fbad=0; \
 			while IFS= read -r link; do \
 				[ -n "$$link" ] || continue; \
-				t=$${link#*](}; t=$${t%\)}; t=$${t%%[[:space:]]*}; t=$${t%%#*}; \
+				t=$${link#*](}; t=$${t%\)}; t=$${t#"$${t%%[![:space:]]*}"}; t=$${t%%[[:space:]]*}; t=$${t#<}; t=$${t%>}; t=$${t%%#*}; \
 				if [ -z "$$t" ]; then echo "❌ Could not extract link target in $$file: $$link"; fbad=1; continue; fi; \
 				case "$$t" in "*.md"|http://*|https://*|./*) continue;; esac; \
 				if [ ! -f "src/$$t" ]; then echo "❌ Broken internal link in $$file: $$t"; fbad=1; fi; \
