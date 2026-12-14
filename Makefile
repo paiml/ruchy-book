@@ -482,7 +482,7 @@ lint-markdown:
 		[ -e "$$file" ] || [ -L "$$file" ] || continue; \
 		count=$$((count + 1)); \
 		if [ ! -f "$$file" ]; then echo "❌ Cannot read $$file (not a regular file: dangling symlink or directory)"; bad=1; continue; fi; \
-		rc=0; links=$$(grep -aoE '\[[^][\\]*\]\([A-Za-z0-9._/-]*\.md(#[A-Za-z0-9._#-]*)?\)' "$$file") || rc=$$?; \
+		rc=0; links=$$(LC_ALL=C grep -aoE '\[[^][\\]*\]\([A-Za-z0-9._/-]*\.md(#[A-Za-z0-9._#-]*)?\)' "$$file") || rc=$$?; \
 		if [ $$rc -gt 1 ]; then echo "❌ Cannot search $$file (grep exit $$rc)"; bad=1; continue; fi; \
 		printf '%s\n' "$$links" | { \
 			fbad=0; \
