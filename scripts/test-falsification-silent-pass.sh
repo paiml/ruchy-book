@@ -65,5 +65,11 @@ expect "A3 fails an unformatted example" "$UNFMT_OUT" 'FAIL.*A3:'
 IMPORT_OUT="$(run_check imports.ruchy)"
 expect "E1 fails an example with an import" "$IMPORT_OUT" 'FAIL.*E1:'
 
+# grep status 2 (unreadable file) is not a pass: E1 must fail, not silently pass.
+printf 'import std::io\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/unreadable.ruchy"
+chmod 000 "$WORK_DIR/unreadable.ruchy"
+UNREAD_OUT="$(run_check unreadable.ruchy)"
+expect "E1 fails an unreadable example (grep status 2)" "$UNREAD_OUT" 'FAIL.*E1:'
+
 echo "falsification silent-pass: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]

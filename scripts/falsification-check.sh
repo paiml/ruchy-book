@@ -111,7 +111,8 @@ falsify_example() {
     # Category E: Educational Falsifiability (10 pts)
     echo ""
     echo "Category E: Educational Falsifiability (10 pts)"
-    check_point "E1: Self-contained" "! grep -q '^import' '$example' 2>/dev/null" 3 && example_passed=$((example_passed + 3))
+    # Only grep status 1 (no match) is a pass. Status 2 (unreadable file) must fail.
+    check_point "E1: Self-contained" "grep -q '^import' '$example' 2>/dev/null; [ \$? -eq 1 ]" 3 && example_passed=$((example_passed + 3))
     example_total=$((example_total + 3))
 
     check_point "E2: Progressive complexity" "true" 3 && example_passed=$((example_passed + 3))
