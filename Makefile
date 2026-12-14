@@ -477,32 +477,26 @@ lint-markdown:
 	fi; \
 	echo ""
 	@echo "3️⃣ Checking for broken internal links..."
-	@found_broken_internal=0; \
+	@bad=0; count=0; \
 	for file in src/*.md; do \
-		if [ -f "$$file" ]; then \
-			if ! (grep -oE '\[([^]]+)\]\(([^)]+\.md[^)]*)\)' "$$file" 2>/dev/null || true) | { \
-				bad=0; \
-				while IFS= read -r link; do \
-					[ -n "$$link" ] || continue; \
-					target=$$(echo "$$link" | sed 's/.*(\([^)]*\)).*/\1/' | sed 's/#.*//'); \
-					if [ -n "$$target" ] && [ "$$target" != "*.md" ] && [ ! -f "src/$$target" ]; then \
-						if ! echo "$$target" | grep -q '^http' && ! echo "$$target" | grep -q '^\./' && [ "$$target" != "./README.md" ]; then \
-							echo "❌ Broken internal link in $$file: $$target"; \
-							bad=1; \
-						fi; \
-					fi; \
-				done; \
-				exit $$bad; \
-			}; then \
-				found_broken_internal=1; \
-			fi; \
-		fi; \
+		[ -f "$$file" ] || continue; \
+		count=$$((count + 1)); \
+		rc=0; links=$$(grep -oE '\[([^]]+)\]\(([^)]+\.md[^)]*)\)' "$$file") || rc=$$?; \
+		if [ $$rc -gt 1 ]; then echo "❌ Cannot search $$file (grep exit $$rc)"; bad=1; continue; fi; \
+		printf '%s\n' "$$links" | { \
+			fbad=0; \
+			while IFS= read -r link; do \
+				[ -n "$$link" ] || continue; \
+				t=$${link#*](}; t=$${t%\)}; t=$${t%%[[:space:]]*}; t=$${t%%#*}; \
+				if [ -z "$$t" ]; then echo "❌ Could not extract link target in $$file: $$link"; fbad=1; continue; fi; \
+				case "$$t" in "*.md"|http*|./*) continue;; esac; \
+				if [ ! -f "src/$$t" ]; then echo "❌ Broken internal link in $$file: $$t"; fbad=1; fi; \
+			done; \
+			exit $$fbad; \
+		} || bad=1; \
 	done; \
-	if [ $$found_broken_internal -eq 0 ]; then \
-		echo "✅ No broken internal links found"; \
-	else \
-		exit 1; \
-	fi; \
+	if [ $$count -eq 0 ]; then echo "❌ No markdown files found in src/"; exit 1; fi; \
+	if [ $$bad -eq 0 ]; then echo "✅ No broken internal links found"; else exit 1; fi; \
 	echo ""
 	@echo "4️⃣ Running mdbook-linkcheck (if available)..."
 	@if command -v mdbook-linkcheck >/dev/null 2>&1; then \
