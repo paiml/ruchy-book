@@ -489,7 +489,7 @@ lint-markdown:
 				[ -n "$$link" ] || continue; \
 				t=$${link#*](}; t=$${t%\)}; t=$${t%%[[:space:]]*}; t=$${t%%#*}; \
 				if [ -z "$$t" ]; then echo "❌ Could not extract link target in $$file: $$link"; fbad=1; continue; fi; \
-				case "$$t" in "*.md"|http*|./*) continue;; esac; \
+				case "$$t" in "*.md"|http://*|https://*|./*) continue;; esac; \
 				if [ ! -f "src/$$t" ]; then echo "❌ Broken internal link in $$file: $$t"; fbad=1; fi; \
 			done; \
 			exit $$fbad; \
