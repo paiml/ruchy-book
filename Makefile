@@ -479,8 +479,9 @@ lint-markdown:
 	@echo "3️⃣ Checking for broken internal links..."
 	@bad=0; count=0; \
 	for file in src/*.md; do \
-		[ -f "$$file" ] || continue; \
+		[ -e "$$file" ] || [ -L "$$file" ] || continue; \
 		count=$$((count + 1)); \
+		if [ ! -f "$$file" ]; then echo "❌ Cannot read $$file (not a regular file: dangling symlink or directory)"; bad=1; continue; fi; \
 		rc=0; links=$$(grep -oE '\[([^]]+)\]\(([^)]+\.md[^)]*)\)' "$$file") || rc=$$?; \
 		if [ $$rc -gt 1 ]; then echo "❌ Cannot search $$file (grep exit $$rc)"; bad=1; continue; fi; \
 		printf '%s\n' "$$links" | { \
