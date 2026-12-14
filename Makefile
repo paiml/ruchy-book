@@ -477,23 +477,26 @@ lint-markdown:
 	fi; \
 	echo ""
 	@echo "3️⃣ Checking for broken internal links..."
-	@found_broken_internal=0; \
+	@bad=0; count=0; \
 	for file in src/*.md; do \
-		if [ -f "$$file" ]; then \
-			grep -oE '\[([^]]+)\]\(([^)]+\.md[^)]*)\)' "$$file" 2>/dev/null | while IFS= read -r link; do \
-				target=$$(echo "$$link" | sed 's/.*(\([^)]*\)).*/\1/' | sed 's/#.*//'); \
-				if [ -n "$$target" ] && [ "$$target" != "*.md" ] && [ ! -f "src/$$target" ]; then \
-					if ! echo "$$target" | grep -q '^http' && ! echo "$$target" | grep -q '^\./' && [ "$$target" != "./README.md" ]; then \
-						echo "❌ Broken internal link in $$file: $$target"; \
-						found_broken_internal=1; \
-					fi; \
-				fi; \
+		[ -e "$$file" ] || [ -L "$$file" ] || continue; \
+		count=$$((count + 1)); \
+		if [ ! -f "$$file" ]; then echo "❌ Cannot read $$file (not a regular file: dangling symlink or directory)"; bad=1; continue; fi; \
+		rc=0; links=$$(LC_ALL=C grep -aoE '\[[^][\\]*\]\([A-Za-z0-9._/-]*\.md(#[A-Za-z0-9._#-]*)?\)' "$$file") || rc=$$?; \
+		if [ $$rc -gt 1 ]; then echo "❌ Cannot search $$file (grep exit $$rc)"; bad=1; continue; fi; \
+		printf '%s\n' "$$links" | { \
+			fbad=0; \
+			while IFS= read -r link; do \
+				[ -n "$$link" ] || continue; \
+				t=$${link#*](}; t=$${t%\)}; t=$${t%%#*}; \
+				case "$$t" in "./"*) continue;; esac; \
+				if [ ! -f "src/$$t" ]; then echo "❌ Broken internal link in $$file: $$t"; fbad=1; fi; \
 			done; \
-		fi; \
+			exit $$fbad; \
+		} || bad=1; \
 	done; \
-	if [ $$found_broken_internal -eq 0 ]; then \
-		echo "✅ No broken internal links found"; \
-	fi; \
+	if [ $$count -eq 0 ]; then echo "❌ No markdown files found in src/"; exit 1; fi; \
+	if [ $$bad -eq 0 ]; then echo "✅ No broken internal links found"; else exit 1; fi; \
 	echo ""
 	@echo "4️⃣ Running mdbook-linkcheck (if available)..."
 	@if command -v mdbook-linkcheck >/dev/null 2>&1; then \
