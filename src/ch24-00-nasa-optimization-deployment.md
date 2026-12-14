@@ -757,10 +757,7 @@ You've learned how to:
 
 ### Next Steps
 
-- Explore [Chapter 25: Advanced Profiling Techniques](ch25-00-advanced-profiling.md)
-- Learn [PGO (Profile-Guided Optimization)](ch26-00-pgo-optimization.md)
-- Study [ruchy-lambda Architecture](../ruchy-lambda/ARCHITECTURE.md)
-- Review [Docker Benchmarks](../ruchy-docker/benchmarks/README.md)
+- Study [ruchy-lambda Architecture](https://github.com/paiml/ruchy-lambda/blob/main/ARCHITECTURE.md)
 
 ---
 
@@ -776,5 +773,4 @@ You've learned how to:
 ---
 
 **[Previous: Chapter 23 - REPL & Object Inspection](ch23-00-repl-object-inspection.md)**
-**[Next: Chapter 25 - Advanced Profiling Techniques](ch25-00-advanced-profiling.md)**
 **[Table of Contents](../README.md)**
