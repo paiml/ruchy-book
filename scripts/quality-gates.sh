@@ -43,11 +43,18 @@ check_gate() {
 
 # Collect every .ruchy test file recursively. No globstar: `**` is not
 # recursive in a non-globstar shell, so a glob would silently skip nested files.
+# `find -L` follows symlinked test directories and symlinked test files, and
+# `! -type d` keeps every non-directory entry, so a dangling .ruchy symlink is
+# collected (and counted below) instead of being silently skipped.
 TEST_FILES=()
+DANGLING_TESTS=0
 if [ -d "tests" ]; then
     while IFS= read -r f; do
         TEST_FILES+=("$f")
-    done < <(find tests -name "*.ruchy" -type f | sort)
+    done < <(find -L tests -name "*.ruchy" ! -type d | sort)
+    for f in "${TEST_FILES[@]}"; do
+        [ -e "$f" ] || DANGLING_TESTS=$((DANGLING_TESTS + 1))
+    done
 fi
 TOTAL_TESTS="${#TEST_FILES[@]}"
 
@@ -61,6 +68,9 @@ if [ ! -d "tests" ]; then
     GATES_FAILED=$((GATES_FAILED + 1))
 elif [ "$TOTAL_TESTS" -eq 0 ]; then
     echo -e "${RED}❌ No .ruchy test files under tests/ (anti-vacuity gate)${NC}"
+    GATES_FAILED=$((GATES_FAILED + 1))
+elif [ "$DANGLING_TESTS" -gt 0 ]; then
+    echo -e "${RED}❌ $DANGLING_TESTS dangling .ruchy symlink(s) under tests/ (fail-closed)${NC}"
     GATES_FAILED=$((GATES_FAILED + 1))
 elif ! command -v ruchy >/dev/null 2>&1; then
     echo -e "${RED}❌ ruchy not installed (fail-closed)${NC}"
@@ -149,14 +159,17 @@ elif [ "$TOTAL_TESTS" -eq 0 ]; then
     echo -e "${RED}❌ No test files for coverage (anti-vacuity gate)${NC}"
     GATES_FAILED=$((GATES_FAILED + 1))
 else
-    COVERAGE="$(ruchy coverage tests/ 2>/dev/null | grep -oE '[0-9]+%' | head -1 | tr -d '%' || true)"
-    COVERAGE="${COVERAGE:-0}"
+    # Match the whole number, decimals included ("85.7%"), before the %.
+    COVERAGE_RAW="$(ruchy coverage tests/ 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)?%' | head -1 | tr -d '%' || true)"
+    COVERAGE_RAW="${COVERAGE_RAW:-0}"
+    # Compare on the integer part: 85.7 -> 85, 79.9 -> 79.
+    COVERAGE="${COVERAGE_RAW%%.*}"
 
     if [ "$COVERAGE" -ge 80 ]; then
-        echo -e "${GREEN}✅ Coverage: $COVERAGE% (Required: ≥80%)${NC}"
+        echo -e "${GREEN}✅ Coverage: $COVERAGE_RAW% (Required: ≥80%)${NC}"
         GATES_PASSED=$((GATES_PASSED + 1))
     else
-        echo -e "${RED}❌ Coverage: $COVERAGE% (Required: ≥80%)${NC}"
+        echo -e "${RED}❌ Coverage: $COVERAGE_RAW% (Required: ≥80%)${NC}"
         GATES_FAILED=$((GATES_FAILED + 1))
     fi
 fi
