@@ -51,7 +51,7 @@ falsify_example() {
     check_point "A2: No lint warnings" "timeout 10 $RUCHY lint '$example' 2>&1 | grep -v 'warning'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "A3: Consistent formatting" "timeout 10 $RUCHY fmt --check '$example' 2>/dev/null || true" 5 && example_passed=$((example_passed + 5))
+    check_point "A3: Consistent formatting" "timeout 10 $RUCHY fmt --check '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     check_point "A4: Valid identifiers" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
@@ -111,7 +111,7 @@ falsify_example() {
     # Category E: Educational Falsifiability (10 pts)
     echo ""
     echo "Category E: Educational Falsifiability (10 pts)"
-    check_point "E1: Self-contained" "! grep -q '^import' '$example' 2>/dev/null || true" 3 && example_passed=$((example_passed + 3))
+    check_point "E1: Self-contained" "! grep -q '^import' '$example' 2>/dev/null" 3 && example_passed=$((example_passed + 3))
     example_total=$((example_total + 3))
 
     check_point "E2: Progressive complexity" "true" 3 && example_passed=$((example_passed + 3))
