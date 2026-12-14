@@ -163,11 +163,13 @@ if [ $# -eq 0 ]; then
     exit 1
 fi
 
+MISSING=0
 for example in "$@"; do
     if [ -f "$example" ]; then
         falsify_example "$example"
     else
-        echo -e "${YELLOW}Skipping: $example (not found)${NC}"
+        echo -e "${RED}MISSING: $example (not found)${NC}"
+        MISSING=$((MISSING + 1))
     fi
 done
 
@@ -179,6 +181,16 @@ echo "================================================================"
 echo "Examples Tested: $EXAMPLES_TESTED"
 echo "Examples Passed (>=80%): $EXAMPLES_PASSED"
 echo "Total Points: $PASSED_POINTS/$TOTAL_POINTS"
+
+# Anti-vacuity: a missing argument or an empty run checked nothing, so it must not pass.
+if [ $MISSING -gt 0 ]; then
+    echo -e "${RED}RESULT: $MISSING example file(s) missing - nothing was checked for them${NC}"
+    exit 1
+fi
+if [ $EXAMPLES_TESTED -eq 0 ]; then
+    echo -e "${RED}RESULT: NO EXAMPLES TESTED - nothing was checked${NC}"
+    exit 1
+fi
 
 if [ $EXAMPLES_TESTED -gt 0 ]; then
     PASS_RATE=$((EXAMPLES_PASSED * 100 / EXAMPLES_TESTED))
