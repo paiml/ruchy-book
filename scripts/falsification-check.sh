@@ -166,10 +166,12 @@ fi
 
 MISSING=0
 for example in "$@"; do
-    if [ -f "$example" ]; then
+    # An example that exists but cannot be read counts as missing: otherwise its
+    # E1 point fails while the run still scores the rest and can exit 0.
+    if [ -f "$example" ] && [ -r "$example" ]; then
         falsify_example "$example"
     else
-        echo -e "${RED}MISSING: $example (not found)${NC}"
+        echo -e "${RED}MISSING: $example (not found or not readable)${NC}"
         MISSING=$((MISSING + 1))
     fi
 done
@@ -185,7 +187,7 @@ echo "Total Points: $PASSED_POINTS/$TOTAL_POINTS"
 
 # Anti-vacuity: a missing argument or an empty run checked nothing, so it must not pass.
 if [ $MISSING -gt 0 ]; then
-    echo -e "${RED}RESULT: $MISSING example file(s) missing - nothing was checked for them${NC}"
+    echo -e "${RED}RESULT: $MISSING example file(s) missing or unreadable - nothing was checked for them${NC}"
     exit 1
 fi
 if [ $EXAMPLES_TESTED -eq 0 ]; then
