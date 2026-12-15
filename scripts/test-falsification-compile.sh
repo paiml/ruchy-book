@@ -39,7 +39,11 @@ case "$1" in
             if [ "$prev" = "-o" ]; then out="$arg"; fi
             prev="$arg"
         done
-        printf '#!/usr/bin/env bash\necho "stub output"\n' > "$out"
+        # NOBIN: reports success and writes no binary. DIFFBIN: the binary prints other text.
+        if grep -q NOBIN "$2"; then exit 0; fi
+        body='echo "stub output"'
+        if grep -q DIFFBIN "$2"; then body='echo "compiled other"'; fi
+        printf '#!/usr/bin/env bash\n%s\n' "$body" > "$out"
         chmod +x "$out"
         exit 0 ;;
 esac
@@ -49,6 +53,8 @@ chmod +x "$WORK_DIR/bin/ruchy"
 
 printf 'fun main() {\n    println("hello")\n}\n' > "$WORK_DIR/clean.ruchy"
 printf '// BADCOMPILE\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/badcompile.ruchy"
+printf '// NOBIN\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/nobin.ruchy"
+printf '// DIFFBIN\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/diffbin.ruchy"
 
 PASSED=0
 FAILED=0
@@ -87,6 +93,15 @@ fi
 BAD_OUT="$(run_check badcompile.ruchy)"
 expect "D2 fails an example that does not compile" "$BAD_OUT" 'FAIL.*D2:'
 expect "D3 fails an example that does not compile" "$BAD_OUT" 'FAIL.*D3:'
+
+# D3 must test the binary D2 built. D2 can pass with no binary (exit 0 only), and D3
+# must then fail; a binary whose output differs from `ruchy run` must fail D3 too.
+NOBIN_OUT="$(run_check nobin.ruchy)"
+expect "D2 passes when compile exits 0 (exit status only)" "$NOBIN_OUT" 'PASS.*D2:'
+expect "D3 fails when D2 produced no binary" "$NOBIN_OUT" 'FAIL.*D3:'
+DIFF_OUT="$(run_check diffbin.ruchy)"
+expect "D3 fails when the compiled binary prints other output" "$DIFF_OUT" 'FAIL.*D3:'
+expect "control: clean example passes D3 (binary output equals run output)" "$CLEAN_OUT" 'PASS.*D3:'
 
 # TMPDIR names a directory that does not exist, so mktemp cannot make the scratch
 # directory. The check must exit non-zero before any compile runs. A run that carries on

@@ -40,7 +40,15 @@ case "$1" in
             echo "✓ No issues found in $last"
         fi
         exit 0 ;;
-    run) if grep -q SILENT "$last"; then exit 0; fi ;;
+    run)
+        if grep -q SILENT "$last"; then exit 0; fi
+        # FLAKY: every run prints a new count, so two runs never agree (E4 must fail).
+        if grep -q FLAKY "$last"; then
+            n=$(( $(cat "$FLAKY_COUNT" 2>/dev/null || echo 0) + 1 ))
+            echo "$n" > "$FLAKY_COUNT"
+            echo "tick $n"
+            exit 0
+        fi ;;
 esac
 echo "stub output"
 exit 0
@@ -65,6 +73,10 @@ done
 # A real lint finding inside a path that holds a pattern word must still fail B5.
 mkdir -p "$WORK_DIR/unused-dir"
 cp "$WORK_DIR/lintwarn.ruchy" "$WORK_DIR/unused-dir/lintwarn.ruchy"
+
+printf '// FLAKY\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/flaky.ruchy"
+printf 'fun main() {\n    import std::io\n    println("hello")\n}\n' > "$WORK_DIR/indented_import.ruchy"
+export FLAKY_COUNT="$WORK_DIR/flaky.count"
 
 PASSED=0
 FAILED=0
@@ -93,6 +105,14 @@ expect "A3 fails an unformatted example" "$UNFMT_OUT" 'FAIL.*A3:'
 
 IMPORT_OUT="$(run_check imports.ruchy)"
 expect "E1 fails an example with an import" "$IMPORT_OUT" 'FAIL.*E1:'
+# E1 used '^import', so an indented import (inside a function) passed as self-contained.
+INDENT_OUT="$(run_check indented_import.ruchy)"
+expect "E1 fails an example with an indented import" "$INDENT_OUT" 'FAIL.*E1:'
+
+# E4 ran the example once, the same command as C1, so it could never see a changed output.
+FLAKY_OUT="$(run_check flaky.ruchy)"
+expect "E4 fails an example whose output differs between two runs" "$FLAKY_OUT" 'FAIL.*E4:'
+expect "control: clean example passes E4" "$CLEAN_OUT" 'PASS.*E4:'
 
 # An unreadable example is not scored: it is reported as missing, the same as an absent file.
 printf 'import std::io\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/unreadable.ruchy"

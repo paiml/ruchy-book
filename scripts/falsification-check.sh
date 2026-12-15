@@ -81,6 +81,25 @@ run_prints() {
     [ -n "${out//[[:space:]]/}" ]
 }
 
+# Compile point D3: the binary that D2 wrote must print what `ruchy run` prints. D2 only
+# checks the exit status, so D3 is the first point that looks at the binary itself.
+compiled_output_matches() {
+    local example="$1" bin_path="$2" run_out bin_out
+    [ -x "$bin_path" ] || return 1
+    run_out=$(timeout 10 "$RUCHY" run "$example" 2>&1) || return 1
+    bin_out=$(timeout 10 "$bin_path" 2>&1) || return 1
+    [ "$run_out" = "$bin_out" ]
+}
+
+# Reproducibility point E4: two runs must exit 0 and print the same output. A second run
+# of C1's command could not tell a changed output apart from an unchanged one.
+reproducible() {
+    local example="$1" out1 out2
+    out1=$(timeout 10 "$RUCHY" run "$example" 2>&1) || return 1
+    out2=$(timeout 10 "$RUCHY" run "$example" 2>&1) || return 1
+    [ "$out1" = "$out2" ]
+}
+
 falsify_example() {
     local example="$1"
     local example_total=0
@@ -155,14 +174,14 @@ falsify_example() {
     check_point "D2: Rust code compiles" "timeout 60 $RUCHY compile '$example' -o '$bin_path' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "D3: Transpiled output correct" "timeout 60 $RUCHY compile '$example' -o '$bin_path' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
+    check_point "D3: Transpiled output correct" "compiled_output_matches '$example' '$bin_path'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     # Category E: Educational Falsifiability (10 pts)
     echo ""
     echo "Category E: Educational Falsifiability (10 pts)"
     # Only grep status 1 (no match) is a pass. Status 2 (unreadable file) must fail.
-    check_point "E1: Self-contained" "grep -q '^import' '$example' 2>/dev/null; [ \$? -eq 1 ]" 3 && example_passed=$((example_passed + 3))
+    check_point "E1: Self-contained" "grep -qE '^[[:space:]]*import[[:space:]]+' '$example' 2>/dev/null; [ \$? -eq 1 ]" 3 && example_passed=$((example_passed + 3))
     example_total=$((example_total + 3))
 
     # grep -c '' counts every line, including a final line with no trailing newline (wc -l does not).
@@ -172,7 +191,7 @@ falsify_example() {
     check_point "E3: Clear teaching goal" "grep -qE '(^|[^[:alnum:]_])(fun[[:space:]]+|let[[:space:]]+|println([^[:alnum:]_]|\$))|(^|[[:space:]])//' '$example' 2>/dev/null" 2 && example_passed=$((example_passed + 2))
     example_total=$((example_total + 2))
 
-    check_point "E4: Reproducible" "timeout 10 $RUCHY run '$example' >/dev/null 2>&1" 2 && example_passed=$((example_passed + 2))
+    check_point "E4: Reproducible" "reproducible '$example'" 2 && example_passed=$((example_passed + 2))
     example_total=$((example_total + 2))
 
     echo ""
