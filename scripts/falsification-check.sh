@@ -115,10 +115,10 @@ falsify_example() {
     check_point "E1: Self-contained" "grep -q '^import' '$example' 2>/dev/null; [ \$? -eq 1 ]" 3 && example_passed=$((example_passed + 3))
     example_total=$((example_total + 3))
 
-    check_point "E2: Progressive complexity" "true" 3 && example_passed=$((example_passed + 3))
+    check_point "E2: Progressive complexity" "[ -s '$example' ] && [ \"\$(wc -l < '$example')\" -le 200 ]" 3 && example_passed=$((example_passed + 3))
     example_total=$((example_total + 3))
 
-    check_point "E3: Clear teaching goal" "true" 2 && example_passed=$((example_passed + 2))
+    check_point "E3: Clear teaching goal" "grep -qE '(fun[[:space:]]+|println|let[[:space:]]+|//)' '$example' 2>/dev/null" 2 && example_passed=$((example_passed + 2))
     example_total=$((example_total + 2))
 
     check_point "E4: Reproducible" "timeout 10 $RUCHY run '$example' >/dev/null 2>&1" 2 && example_passed=$((example_passed + 2))
