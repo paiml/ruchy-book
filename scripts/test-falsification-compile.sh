@@ -31,6 +31,7 @@ case "$1" in
     lint) echo "No issues found in $2"; exit 0 ;;
     run) echo "stub output"; exit 0 ;;
     compile)
+        printf '%s\n' "$*" >> "${RUCHY_STUB_LOG:-/dev/null}"
         if grep -q BADCOMPILE "$2"; then exit 1; fi
         out="a.out"
         prev=""
@@ -86,6 +87,43 @@ fi
 BAD_OUT="$(run_check badcompile.ruchy)"
 expect "D2 fails an example that does not compile" "$BAD_OUT" 'FAIL.*D2:'
 expect "D3 fails an example that does not compile" "$BAD_OUT" 'FAIL.*D3:'
+
+# TMPDIR names a directory that does not exist, so mktemp cannot make the scratch
+# directory. The check must exit non-zero before any compile runs. A run that carries on
+# would compile to a path outside any scratch directory and could still report a pass.
+NODIR_TMP="$WORK_DIR/no-such-dir"
+NODIR_CWD="$WORK_DIR/cwd.nodir"
+NODIR_LOG="$WORK_DIR/nodir-compile.log"
+mkdir -p "$NODIR_CWD"
+NODIR_RC=0
+(cd "$NODIR_CWD" && PATH="$WORK_DIR/bin:$PATH" TMPDIR="$NODIR_TMP" RUCHY_STUB_LOG="$NODIR_LOG" \
+    bash "$CHECK" "$WORK_DIR/clean.ruchy" >/dev/null 2>&1) || NODIR_RC=$?
+if [ "$NODIR_RC" -ne 0 ]; then
+    echo "PASS: unusable TMPDIR makes the check exit non-zero"
+    PASSED=$((PASSED + 1))
+else
+    echo "FAIL: unusable TMPDIR made the check exit 0"
+    FAILED=$((FAILED + 1))
+fi
+
+COMPILES_OUTSIDE=0
+if [ -f "$NODIR_LOG" ]; then
+    while IFS= read -r line; do
+        out_path=""
+        case "$line" in *" -o "*) out_path="${line##* -o }" ;; esac
+        case "$out_path" in
+            "$WORK_DIR"/?*) ;;
+            *) COMPILES_OUTSIDE=$((COMPILES_OUTSIDE + 1)) ;;
+        esac
+    done < "$NODIR_LOG"
+fi
+if [ "$COMPILES_OUTSIDE" -eq 0 ]; then
+    echo "PASS: no compile runs when the scratch directory cannot be created"
+    PASSED=$((PASSED + 1))
+else
+    echo "FAIL: $COMPILES_OUTSIDE compile call(s) with an output path outside a scratch directory"
+    FAILED=$((FAILED + 1))
+fi
 
 echo "falsification compile: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]

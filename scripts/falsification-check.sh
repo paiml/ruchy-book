@@ -12,7 +12,10 @@ EXAMPLES_PASSED=0
 
 # Compiled binaries go to a scratch directory. Without -o, `ruchy compile` writes a.out
 # into the caller's working directory on every run.
-WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ruchy-falsify.XXXXXX")"
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ruchy-falsify.XXXXXX")" || {
+    echo "ERROR: cannot create a scratch directory under ${TMPDIR:-/tmp}; no example was checked" >&2
+    exit 1
+}
 cleanup() {
     case "${WORK_DIR:-}" in
         ""|"/"|"/tmp"|"/home"|"/root") return 0 ;;
