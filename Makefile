@@ -430,7 +430,7 @@ lint:
 	@! grep -r "TODO\|FIXME\|HACK" tests/ 2>/dev/null || (echo "❌ BLOCKED: SATD comments found in tests" && exit 1)
 	@! grep -r "TODO\|FIXME\|HACK" src/ 2>/dev/null || (echo "❌ BLOCKED: SATD comments found in docs" && exit 1)
 	@echo "Checking for function keyword compliance (must use 'fun' not 'fn')..."
-	@! grep -r "^\s*fn " tests/*.ruchy 2>/dev/null || (echo "❌ BLOCKED: Use 'fun' keyword for Ruchy functions" && exit 1)
+	@grep -R --include="*.ruchy" "^\s*fn " tests/ >/dev/null; rc=$$?; if [ $$rc -eq 1 ]; then :; else echo "❌ BLOCKED: Use 'fun' keyword for Ruchy functions (grep exit $$rc: 0 = fn found, 2 = read error or missing tests/)" && exit 1; fi
 	@echo "Checking for vaporware documentation..."
 	@! grep -r "coming soon\|not yet implemented\|will be\|future release" src/ 2>/dev/null || (echo "❌ BLOCKED: Vaporware documentation found" && exit 1)
 	@echo "✅ All lint checks passed"
