@@ -43,6 +43,10 @@ lint_says() {
 lint_silent_on() {
     local out
     out=$(timeout 10 "$RUCHY" lint "$1" 2>&1) || return 1
+    # Ruchy names the file in its output ("No issues found in PATH"). Strip the path and
+    # its basename first, so a pattern word inside the path is not read as a finding.
+    out="${out//"$1"/}"
+    out="${out//"$(basename "$1")"/}"
     ! grep -qiE -e "$2" <<<"$out"
 }
 

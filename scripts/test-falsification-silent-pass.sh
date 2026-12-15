@@ -30,13 +30,14 @@ case "$1" in
     --version) echo "ruchy stub"; exit 0 ;;
     fmt) if grep -q UNFORMATTED "$last"; then exit 1; fi ;;
     lint)
+        # Real ruchy names the file by the path it was given, so the stub does too.
         if grep -q LINTWARN "$last"; then
-            echo "⚠ Found 1 issues in $(basename "$last")"
+            echo "⚠ Found 1 issues in $last"
             echo "  $(basename "$last"):2: Warning - unused variable: unused"
             echo ""
             echo "Summary: 0 Errors, 1 Warning"
         else
-            echo "✓ No issues found in $(basename "$last")"
+            echo "✓ No issues found in $last"
         fi
         exit 0 ;;
     run) if grep -q SILENT "$last"; then exit 0; fi ;;
@@ -54,6 +55,16 @@ printf '// UNFORMATTED\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/un
 printf 'import std::io\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/imports.ruchy"
 printf '// LINTWARN\nfun main() {\n    let unused = 1;\n    println("hello")\n}\n' > "$WORK_DIR/lintwarn.ruchy"
 printf '// SILENT\nfun main() {\n}\n' > "$WORK_DIR/silent.ruchy"
+
+# Lint-clean examples whose PATH holds a pattern word. Ruchy prints the path, so the
+# path must not decide B5 (dead|unused|unreachable) or A2 (warning|error).
+for word in unused unreachable dead warning error; do
+    mkdir -p "$WORK_DIR/$word-dir"
+    cp "$WORK_DIR/clean.ruchy" "$WORK_DIR/$word-dir/clean.ruchy"
+done
+# A real lint finding inside a path that holds a pattern word must still fail B5.
+mkdir -p "$WORK_DIR/unused-dir"
+cp "$WORK_DIR/lintwarn.ruchy" "$WORK_DIR/unused-dir/lintwarn.ruchy"
 
 PASSED=0
 FAILED=0
@@ -99,6 +110,15 @@ expect "A2 fails an example that lint warns on" "$LINT_OUT" 'FAIL.*A2:'
 expect "B5 fails an example with an unused binding" "$LINT_OUT" 'FAIL.*B5:'
 expect "control: clean example passes A2" "$CLEAN_OUT" 'PASS.*A2:'
 expect "control: clean example passes B5" "$CLEAN_OUT" 'PASS.*B5:'
+
+# A lint-clean example whose path holds a pattern word must not fail B5 or A2.
+for word in unused unreachable dead; do
+    expect "B5 passes a lint-clean example whose path holds '$word'" "$(run_check "$word-dir/clean.ruchy")" 'PASS.*B5:'
+done
+expect "A2 passes a lint-clean example whose path holds 'warning'" "$(run_check warning-dir/clean.ruchy)" 'PASS.*A2:'
+expect "A2 passes a lint-clean example whose path holds 'error'" "$(run_check error-dir/clean.ruchy)" 'PASS.*A2:'
+# A real finding in a path that holds a pattern word must still fail B5.
+expect "B5 still fails a real finding in a path holding 'unused'" "$(run_check unused-dir/lintwarn.ruchy)" 'FAIL.*B5:'
 
 # C2 used `| head -1`, which exits 0 for a program that prints nothing.
 SILENT_OUT="$(run_check silent.ruchy)"
