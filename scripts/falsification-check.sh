@@ -10,19 +10,6 @@ PASSED_POINTS=0
 EXAMPLES_TESTED=0
 EXAMPLES_PASSED=0
 
-# Compiled binaries go to a scratch directory. Without -o, `ruchy compile` writes a.out
-# into the caller's working directory on every run.
-WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ruchy-falsify.XXXXXX")"
-cleanup() {
-    case "${WORK_DIR:-}" in
-        ""|"/"|"/tmp"|"/home"|"/root") return 0 ;;
-    esac
-    if [ -d "$WORK_DIR" ]; then
-        rm -rf "${WORK_DIR:?}"
-    fi
-}
-trap cleanup EXIT
-
 # Colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -82,7 +69,6 @@ falsify_example() {
     local example="$1"
     local example_total=0
     local example_passed=0
-    local bin_path="$WORK_DIR/example_${EXAMPLES_TESTED}.bin"
 
     echo ""
     echo "================================================================"
@@ -149,10 +135,10 @@ falsify_example() {
     check_point "D1: Transpiles to Rust" "timeout 30 $RUCHY transpile '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "D2: Rust code compiles" "timeout 60 $RUCHY compile '$example' -o '$bin_path' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
+    check_point "D2: Rust code compiles" "timeout 60 $RUCHY compile '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "D3: Transpiled output correct" "timeout 60 $RUCHY compile '$example' -o '$bin_path' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
+    check_point "D3: Transpiled output correct" "timeout 60 $RUCHY compile '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     # Category E: Educational Falsifiability (10 pts)
