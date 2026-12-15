@@ -41,13 +41,21 @@ lint_says() {
 }
 
 lint_silent_on() {
-    local out
+    local out line kept=""
     out=$(timeout 10 "$RUCHY" lint "$1" 2>&1) || return 1
-    # Ruchy names the file in its output ("No issues found in PATH"). Strip the path and
-    # its basename first, so a pattern word inside the path is not read as a finding.
-    out="${out//"$1"/}"
-    out="${out//"$(basename "$1")"/}"
-    ! grep -qiE -e "$2" <<<"$out"
+    # Ruchy prints the path it was given in exactly two places: the header or status line
+    # ("Found N issues in PATH", "No issues found in PATH") and the prefix of a finding
+    # ("  PATH:LINE: message"). Remove the path only from those places. Any other occurrence
+    # of a pattern word, including one in a finding's message, is left in place.
+    while IFS= read -r line; do
+        case "$line" in
+            "  $1:"*) line="  ${line#"  $1:"}" ;;
+            "  "*) ;;
+            *" in $1") line="${line%" in $1"}" ;;
+        esac
+        kept+="$line"$'\n'
+    done <<<"$out"
+    ! grep -qiE -e "$2" <<<"$kept"
 }
 
 # Run point: the program must exit 0 and print something other than whitespace.

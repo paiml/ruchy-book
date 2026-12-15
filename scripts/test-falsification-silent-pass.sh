@@ -33,7 +33,7 @@ case "$1" in
         # Real ruchy names the file by the path it was given, so the stub does too.
         if grep -q LINTWARN "$last"; then
             echo "⚠ Found 1 issues in $last"
-            echo "  $(basename "$last"):2: Warning - unused variable: unused"
+            echo "  $last:2: Warning - unused variable: unused"
             echo ""
             echo "Summary: 0 Errors, 1 Warning"
         else
@@ -119,6 +119,12 @@ expect "A2 passes a lint-clean example whose path holds 'warning'" "$(run_check 
 expect "A2 passes a lint-clean example whose path holds 'error'" "$(run_check error-dir/clean.ruchy)" 'PASS.*A2:'
 # A real finding in a path that holds a pattern word must still fail B5.
 expect "B5 still fails a real finding in a path holding 'unused'" "$(run_check unused-dir/lintwarn.ruchy)" 'FAIL.*B5:'
+# A file with no extension named for a pattern word, with a real finding, must still fail B5.
+cp "$WORK_DIR/lintwarn.ruchy" "$WORK_DIR/unused"
+expect "B5 still fails a real finding in a file named 'unused' with no extension" "$(run_check unused)" 'FAIL.*B5:'
+# A bare relative argument named 'dead', with a real finding, must still fail B5.
+cp "$WORK_DIR/lintwarn.ruchy" "$WORK_DIR/dead"
+expect "B5 still fails a real finding in a bare relative argument 'dead'" "$(cd "$WORK_DIR" && PATH="$WORK_DIR/bin:$PATH" bash "$CHECK" dead 2>&1)" 'FAIL.*B5:'
 
 # C2 used `| head -1`, which exits 0 for a program that prints nothing.
 SILENT_OUT="$(run_check silent.ruchy)"
