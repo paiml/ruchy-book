@@ -4,7 +4,7 @@
 
 set -o pipefail
 
-RUCHY="${RUCHY:-ruchy}"
+RUCHY_OVERRIDE="${RUCHY:-}"
 TOTAL_POINTS=0
 PASSED_POINTS=0
 EXAMPLES_TESTED=0
@@ -32,6 +32,27 @@ check_point() {
     fi
 }
 
+# Lint points: the tool must exit 0. Real ruchy lint exits 0 even when it reports
+# a warning, so the output decides. Ruchy prints "No issues found" for a clean file.
+lint_says() {
+    local out
+    out=$(timeout 10 "$RUCHY" lint "$1" 2>&1) || return 1
+    grep -qiE -e "$2" <<<"$out"
+}
+
+lint_silent_on() {
+    local out
+    out=$(timeout 10 "$RUCHY" lint "$1" 2>&1) || return 1
+    ! grep -qiE -e "$2" <<<"$out"
+}
+
+# Run point: the program must exit 0 and print something other than whitespace.
+run_prints() {
+    local out
+    out=$(timeout 10 "$RUCHY" run "$1" 2>&1) || return 1
+    [ -n "${out//[[:space:]]/}" ]
+}
+
 falsify_example() {
     local example="$1"
     local example_total=0
@@ -48,7 +69,7 @@ falsify_example() {
     check_point "A1: Parses without errors" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "A2: No lint warnings" "timeout 10 $RUCHY lint '$example' 2>&1 | grep -v 'warning'" 5 && example_passed=$((example_passed + 5))
+    check_point "A2: No lint warnings" "lint_says '$example' 'No issues found'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     check_point "A3: Consistent formatting" "timeout 10 $RUCHY fmt --check '$example' 2>/dev/null" 5 && example_passed=$((example_passed + 5))
@@ -75,7 +96,7 @@ falsify_example() {
     check_point "B4: Valid return types" "timeout 10 $RUCHY check '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "B5: No dead code" "timeout 10 $RUCHY lint '$example' 2>&1 | grep -v 'dead'" 5 && example_passed=$((example_passed + 5))
+    check_point "B5: No dead code" "lint_silent_on '$example' 'dead|unused|unreachable'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     # Category C: Execution Falsifiability (25 pts)
@@ -84,7 +105,7 @@ falsify_example() {
     check_point "C1: Runs without panic" "timeout 10 $RUCHY run '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
-    check_point "C2: Produces output" "timeout 10 $RUCHY run '$example' 2>&1 | head -1" 5 && example_passed=$((example_passed + 5))
+    check_point "C2: Produces output" "run_prints '$example'" 5 && example_passed=$((example_passed + 5))
     example_total=$((example_total + 5))
 
     check_point "C3: No infinite loops" "timeout 10 $RUCHY run '$example'" 5 && example_passed=$((example_passed + 5))
@@ -142,8 +163,16 @@ echo "100-Point Karl Popper Falsification Check"
 echo "Based on docs/specifications/ruchy-book-2.0.md"
 echo "================================================================"
 
-# Find ruchy binary
-if command -v ruchy >/dev/null 2>&1; then
+# Find ruchy binary. An explicit RUCHY is used as given; if it does not resolve the
+# run stops, rather than silently using a different ruchy from PATH.
+if [ -n "$RUCHY_OVERRIDE" ]; then
+    if command -v "$RUCHY_OVERRIDE" >/dev/null 2>&1; then
+        RUCHY="$RUCHY_OVERRIDE"
+    else
+        echo -e "${RED}ERROR: RUCHY=$RUCHY_OVERRIDE is not executable${NC}"
+        exit 1
+    fi
+elif command -v ruchy >/dev/null 2>&1; then
     RUCHY="ruchy"
 elif [ -x "./target/release/ruchy" ]; then
     RUCHY="./target/release/ruchy"

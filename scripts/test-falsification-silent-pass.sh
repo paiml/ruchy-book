@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Falsifier for the A3 (formatting) and E1 (self-contained) points of
+# Falsifier for the A2, A3, B5, C2 and E1 points, and the RUCHY override, of
 # scripts/falsification-check.sh. Each point must be able to FAIL. A point
-# that ends in `|| true` passes for every input, so this script fails on such
-# a tree and passes once the wrapper is gone.
+# that ends in `|| true`, or whose grep cannot fail as intended, passes for
+# every input, so this script fails on such a tree and passes once it is fixed.
 # Set FALSIF_SCRIPT to test another copy of the check script.
 set -uo pipefail
 
@@ -20,22 +20,40 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Stub ruchy: every subcommand succeeds, except `fmt --check` on a file marked UNFORMATTED.
-mkdir -p "$WORK_DIR/bin"
+# Stub ruchy. A marker line in the example selects its output: UNFORMATTED (fmt --check
+# fails), LINTWARN (lint prints a warning in ruchy 4.2.1's format), SILENT (run prints nothing).
+mkdir -p "$WORK_DIR/bin" "$WORK_DIR/alt"
 cat > "$WORK_DIR/bin/ruchy" <<'STUB'
 #!/usr/bin/env bash
-if [ "$1" = "fmt" ]; then
-    for last; do :; done
-    if grep -q UNFORMATTED "$last"; then exit 1; fi
-fi
+for last; do :; done
+case "$1" in
+    --version) echo "ruchy stub"; exit 0 ;;
+    fmt) if grep -q UNFORMATTED "$last"; then exit 1; fi ;;
+    lint)
+        if grep -q LINTWARN "$last"; then
+            echo "⚠ Found 1 issues in $(basename "$last")"
+            echo "  $(basename "$last"):2: Warning - unused variable: unused"
+            echo ""
+            echo "Summary: 0 Errors, 1 Warning"
+        else
+            echo "✓ No issues found in $(basename "$last")"
+        fi
+        exit 0 ;;
+    run) if grep -q SILENT "$last"; then exit 0; fi ;;
+esac
 echo "stub output"
 exit 0
 STUB
 chmod +x "$WORK_DIR/bin/ruchy"
+# A second ruchy, reachable only through RUCHY=..., so an override that is ignored shows up.
+printf '#!/usr/bin/env bash\necho "ruchy alt"\n' > "$WORK_DIR/alt/ruchy-alt"
+chmod +x "$WORK_DIR/alt/ruchy-alt"
 
 printf 'fun main() {\n    println("hello")\n}\n' > "$WORK_DIR/clean.ruchy"
 printf '// UNFORMATTED\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/unformatted.ruchy"
 printf 'import std::io\nfun main() {\n    println("hello")\n}\n' > "$WORK_DIR/imports.ruchy"
+printf '// LINTWARN\nfun main() {\n    let unused = 1;\n    println("hello")\n}\n' > "$WORK_DIR/lintwarn.ruchy"
+printf '// SILENT\nfun main() {\n}\n' > "$WORK_DIR/silent.ruchy"
 
 PASSED=0
 FAILED=0
@@ -74,6 +92,25 @@ expect "unreadable example is reported MISSING, not scored" "$UNREAD_OUT" 'MISSI
 # Run level: an unreadable example must make the whole run exit 1, as a missing one does.
 UNREAD_RUN_EXIT="$(cd "$WORK_DIR" && PATH="$WORK_DIR/bin:$PATH" bash "$CHECK" "$WORK_DIR/unreadable.ruchy" >/dev/null 2>&1; echo $?)"
 expect "run exits 1 on an unreadable example" "exit=$UNREAD_RUN_EXIT" '^exit=1$'
+
+# A2 and B5 read the lint output. A warning line that lacks the word "warning" used to pass.
+LINT_OUT="$(run_check lintwarn.ruchy)"
+expect "A2 fails an example that lint warns on" "$LINT_OUT" 'FAIL.*A2:'
+expect "B5 fails an example with an unused binding" "$LINT_OUT" 'FAIL.*B5:'
+expect "control: clean example passes A2" "$CLEAN_OUT" 'PASS.*A2:'
+expect "control: clean example passes B5" "$CLEAN_OUT" 'PASS.*B5:'
+
+# C2 used `| head -1`, which exits 0 for a program that prints nothing.
+SILENT_OUT="$(run_check silent.ruchy)"
+expect "C2 fails a program that prints nothing" "$SILENT_OUT" 'FAIL.*C2:'
+expect "control: clean example passes C2" "$CLEAN_OUT" 'PASS.*C2:'
+
+# RUCHY selects the binary, and an unresolvable RUCHY stops the run instead of using PATH.
+OVR_OUT="$(cd "$WORK_DIR" && RUCHY="$WORK_DIR/alt/ruchy-alt" PATH="$WORK_DIR/bin:$PATH" bash "$CHECK" "$WORK_DIR/clean.ruchy" 2>&1)"
+expect "RUCHY override is the binary used" "$OVR_OUT" 'Using ruchy: .*/alt/ruchy-alt$'
+BAD_OUT="$(cd "$WORK_DIR" && RUCHY="$WORK_DIR/missing" PATH="$WORK_DIR/bin:$PATH" bash "$CHECK" "$WORK_DIR/clean.ruchy" 2>&1; echo "exit=$?")"
+expect "unresolvable RUCHY is reported" "$BAD_OUT" 'RUCHY=.*not executable'
+expect "unresolvable RUCHY exits 1" "$BAD_OUT" '^exit=1$'
 
 echo "falsification silent-pass: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]
