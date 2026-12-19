@@ -1,0 +1,8 @@
+def: inc
+args: {n: Int}
+returns: Int
+body: n + 1
+---
+def: main
+returns: Int
+body: inc 41

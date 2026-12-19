@@ -1,0 +1,6 @@
+total def fact (n : Nat) : Nat :=
+  match n
+  | 0 => 1
+  | k + 1 => (k + 1) * fact k
+
+def main : Nat := fact 6

@@ -1,0 +1,2 @@
+define inc taking n as Int giving Int as n plus 1
+define main giving Int as inc of 41

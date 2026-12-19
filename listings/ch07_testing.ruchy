@@ -1,0 +1,6 @@
+def triple (x : Int) : Int := x * 3
+
+def test_triple_zero : Bool := triple 0 == 0
+def test_triple_seven : Bool := triple 7 == 21
+
+def main : Int := triple 7

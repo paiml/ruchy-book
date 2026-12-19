@@ -1,0 +1,5 @@
+def main : f64 :=
+  let mut x := 1.0
+  for i in 0..10 do
+    x := x * 0.5 + 1.0
+  x

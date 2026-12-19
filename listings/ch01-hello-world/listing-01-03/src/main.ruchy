@@ -1,3 +1,0 @@
-// Variables and basic interpolation
-let name = "Alice"
-println("Hello,", name)

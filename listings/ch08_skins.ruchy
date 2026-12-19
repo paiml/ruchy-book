@@ -1,0 +1,2 @@
+def inc (n : Int) : Int := n + 1
+def main : Int := inc 41
