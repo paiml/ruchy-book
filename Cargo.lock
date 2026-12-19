@@ -895,7 +895,7 @@ dependencies = [
  "cfg-if",
  "js-sys",
  "libc",
- "r-efi 5.3.0",
+ "r-efi 5.6.0",
  "wasip2",
  "wasm-bindgen",
 ]
@@ -1230,7 +1230,7 @@ dependencies = [
 
 [[package]]
 name = "im"
-version = "15.1.0"
+version = "15.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0acd33ff0285af998aaf9b57342af478078f53492322fafc47450e09397e0e9"
 dependencies = [
@@ -2042,7 +2042,7 @@ dependencies = [
 
 [[package]]
 name = "r-efi"
-version = "5.3.0"
+version = "5.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69cdb34c158ceb288df11e18b4bd39de994f6657d83847bdffdbd7f346754b0f"
 
