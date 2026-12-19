@@ -1,0 +1,7 @@
+tool def double_tool (x : Int) : Result Int Str :=
+  Ok (x * 2)
+
+def main : Int :=
+  match double_tool 21
+  | Ok v => v
+  | Err _ => 0

@@ -1,0 +1,1 @@
+define inc taking n as Int giving Int as n plus one define main giving Int as inc of forty one

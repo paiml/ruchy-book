@@ -1,0 +1,10 @@
+type Point := {x : Int, y : Int}
+type Shape := | Dot Point | Box Int Int
+
+def metric (s : Shape) : Int :=
+  match s
+  | Dot p => p.x + p.y
+  | Box w h => w * h
+
+def main : Int :=
+  metric (Dot {x := 3, y := 4}) + metric (Box 5 6)
