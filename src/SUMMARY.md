@@ -12,3 +12,4 @@
 - [8. Three Skins: Terse, YAML, English & Voice](ch08-skins.md)
 - [9. MCP Tools and Secret Taint](ch09-mcp.md)
 - [10. Provable Rust Transpilation and WASM](ch10-transpile.md)
+- [Embedded LM, Self-Play, Hugging Face & vs-Rust](embedded-lm-self-play-and-vs-rust.md)
