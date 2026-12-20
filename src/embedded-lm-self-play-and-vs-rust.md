@@ -92,3 +92,9 @@ ruchy lm --self-play teacher.apr teacher.apr --rounds 8 --out promoted.apr
 | `secret_audit_partition` | `secret_taint_nonleak` | `PROVED-ELIDED` | 276.5 KiB | 4387.8 KiB | 4387.8 KiB | 4387.8 KiB | N/A (native) | 0 |
 
 <!-- table_sha256: 6016bab5e3c3a468106d5a80a90aff3473cfd59fc541bd37cc099aceb9be1ab7 -->
+
+### 5-Artifact Teacher/Student Self-Play & Dual-Host Runtime Speedup (`#616`, `#621`)
+
+- **`ruchy lm --self-play <student.apr> <teacher.apr> --rounds <N> --out <out.apr> --emit-dir <dir> [--strict]`** emits all 5 artifacts per round (`round_<k>.ruchy`, `round_<k>.rs`, `round_<k>.lean`, `round_<k>.rt`, `round_<k>.contract.yaml`) plus SHA-256-sealed `triples.jsonl` with explicit per-artifact trust levels (`vm-jit-parity`, `proved-elided`/`emitted-checked`, `proved`/`emitted-unchecked`, `schema-checked`, `emitted-unchecked`).
+- **`scripts/export-hf-bundle.sh --out <dir> --lm <lm.apr> --policy <policy.apr> --triples <dir>`** re-verifies every file's on-disk SHA-256 and seals the full 1,071-file verified corpus + 5-tuple self-play dataset for Hugging Face.
+- **Dual-host median-of-11 hot-loop speedup (`docs/benchmarks/vs-rust-speedup.json`):** `x86_64` `gather_hot` **1.96x vs Naive / 2.25x vs Idiomatic**, `stencil_hot` **1.99x vs Naive / 1.02x vs Idiomatic / 1.05x vs Expert unsafe**; `aarch64` `div_hot` **2.69x vs Naive / 2.67x vs Idiomatic / 3.04x vs Expert**.
