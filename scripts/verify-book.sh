@@ -8,12 +8,10 @@ MIN_LISTINGS=10
 verify_dir() {
   local dir="$1"
   local count=0
-  local f got want
+  local f got want all
 
-  for f in "$dir"/*.ruchy; do
-    if [ ! -e "$f" ]; then
-      continue
-    fi
+  mapfile -d '' -t all < <(find -L "$dir" -name '*.ruchy' -print0 | sort -z)
+  for f in "${all[@]}"; do
     count=$((count + 1))
     "$RUCHY" check "$f" >/dev/null
     got=$("$RUCHY" run "$f")
@@ -54,21 +52,41 @@ verify_dir() {
   echo "OK: verified $count listings in $dir"
 }
 
-# every {{#include}} target in the chapters exists, and there is at least one
+# mdbook's own rule: an escaped link is printed as text, any other one is expanded
+LINK='\\\{\{#.*\}\}|\{\{\s*#[a-zA-Z0-9_]+\s+[^}]+\}\}'
+
+# every file that a page of the book includes exists, and there is at least one include.
+# Not checked: whether the anchor or line range after the path exists.
 check_includes() {
-  local src=$1 includes target
-  includes=$(grep -ohE '\{\{#include +[^} ]+' "$src"/*.md || true)
-  if [ -z "$includes" ]; then
-    echo "FAIL: no {{#include}} in $src/*.md (anti-vacuity)" >&2
-    return 1
-  fi
-  while read -r _ target; do
-    target=${target%%:*} # drop :anchor or :10:20
-    if [ ! -f "$src/$target" ]; then
-      echo "FAIL: included file is missing: $target" >&2
+  local src=$1 page found links link type target rc count=0
+  while IFS= read -r -d '' page; do
+    rc=0
+    found=$(LC_ALL=C grep -ozP "$LINK" "$page" | tr '\0' '\001') || rc=$?
+    if [ "$rc" -gt 1 ]; then
+      echo "FAIL: cannot search $page" >&2
       return 1
     fi
-  done <<<"$includes"
+    mapfile -d $'\001' -t links < <(printf '%s' "$found")
+    for link in "${links[@]}"; do
+      [[ $link == '{{'* ]] || continue # escaped
+      link=${link%'}}'}
+      read -r -d '' type target _ <<<"${link#*#}" || true
+      case $type in
+        include | rustdoc_include) target=${target%%:*} ;; # drop :anchor or :10:20
+        playground | playpen) ;;                           # mdbook keeps a colon here
+        *) continue ;;
+      esac
+      count=$((count + 1))
+      if [ ! -f "${page%/*}/$target" ]; then
+        echo "FAIL: $page: included file is missing: $target" >&2
+        return 1
+      fi
+    done
+  done < <(find -L "$src" -type f -name '*.md' -print0)
+  if [ "$count" -eq 0 ]; then
+    echo "FAIL: no include in any page below $src (anti-vacuity)" >&2
+    return 1
+  fi
 }
 
 # what must be in the book, checked without ruchy
@@ -115,7 +133,7 @@ self_test() {
     mkdir "$tmp/$f"
     cp -r "$ROOT/src" "$ROOT/listings" "$tmp/$f/"
     rm "$tmp/$f/listings/$f.ruchy"
-    sed -i "/{{#include [^}]*$f\.ruchy/d" "$tmp/$f"/src/*.md
+    find "$tmp/$f/src" -name '*.md' -exec sed -i "/{{#include [^}]*$f\.ruchy/d" {} +
     : >"$tmp/$f/listings/filler.ruchy"
     if ! check_includes "$tmp/$f/src" || check_book "$tmp/$f" 2>/dev/null; then
       echo "SELF-TEST FAIL: a book without $f.ruchy must fail" >&2
@@ -134,9 +152,38 @@ self_test() {
     echo "SELF-TEST FAIL: a missing include target must fail" >&2
     return 1
   fi
-  for f in "$tmp"/book/src/*.md; do : >"$f"; done
+  find "$tmp/book/src" -name '*.md' -exec truncate -s 0 {} +
   if check_includes "$tmp/book/src" 2>/dev/null; then
     echo "SELF-TEST FAIL: a book with no include must fail" >&2
+    return 1
+  fi
+
+  # include forms and folders, each planted in a fresh copy of the pages
+  mkdir -p "$tmp/forms/src/part"
+  cp -r "$ROOT/src/." "$tmp/forms/src/"
+  cp -r "$ROOT/listings" "$tmp/forms/"
+  printf '{{ #include gone.ruchy }}\n' >"$tmp/forms/src/planted.md"
+  if check_includes "$tmp/forms/src" 2>/dev/null; then
+    echo "SELF-TEST FAIL: a missing target in the spaced form must fail" >&2
+    return 1
+  fi
+  rm "$tmp/forms/src/planted.md"
+  printf '{{#include gone.ruchy}}\n' >"$tmp/forms/src/part/planted.md"
+  if check_includes "$tmp/forms/src" 2>/dev/null; then
+    echo "SELF-TEST FAIL: a missing target in a subfolder page must fail" >&2
+    return 1
+  fi
+  rm "$tmp/forms/src/part/planted.md"
+  printf '\\{{#include gone.ruchy}}\n' >"$tmp/forms/src/planted.md"
+  if ! check_includes "$tmp/forms/src"; then
+    echo "SELF-TEST FAIL: an escaped include reads no file and must pass" >&2
+    return 1
+  fi
+  mkdir -p "$tmp/nested/sub"
+  cp "$tmp/good/good.ruchy" "$tmp/good/good.out" "$tmp/nested/"
+  cp "$tmp/good/good.ruchy" "$tmp/nested/sub/uncovered.ruchy"
+  if bash "$ROOT/scripts/verify-book.sh" "$tmp/nested" >/dev/null 2>&1; then
+    echo "SELF-TEST FAIL: a listing without .out in a subfolder must fail" >&2
     return 1
   fi
 
@@ -145,14 +192,15 @@ self_test() {
     echo "SELF-TEST FAIL: empty dir must fail" >&2
     return 1
   fi
-  printf 'def main : Int := 1\n' > "$tmp/bad.ruchy"
-  printf '2\n' > "$tmp/bad.out"
-  if verify_dir "$tmp" 2>/dev/null; then
+  mkdir "$tmp/bad"
+  printf 'def main : Int := 1\n' > "$tmp/bad/bad.ruchy"
+  printf '2\n' > "$tmp/bad/bad.out"
+  if verify_dir "$tmp/bad" 2>/dev/null; then
     echo "SELF-TEST FAIL: wrong output must fail" >&2
     return 1
   fi
-  printf 'def main : Int := (\n' > "$tmp/bad.ruchy"
-  if verify_dir "$tmp" 2>/dev/null; then
+  printf 'def main : Int := (\n' > "$tmp/bad/bad.ruchy"
+  if verify_dir "$tmp/bad" 2>/dev/null; then
     echo "SELF-TEST FAIL: syntax error must fail" >&2
     return 1
   fi
