@@ -36,6 +36,16 @@ jobs:
       - name: Test
         run: cargo test
 
+      - name: Install the pinned ruchy
+        if: matrix.rust == 'stable'
+        run: cargo install ruchy --version 5.20.0 --locked
+
+      - name: Verify every listing of the book (planted faults first)
+        if: matrix.rust == 'stable'
+        run: |
+          bash scripts/verify-book.sh --self-test
+          bash scripts/verify-book.sh
+
       - name: Coverage
         if: matrix.rust == 'stable'
         continue-on-error: true
