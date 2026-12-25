@@ -73,9 +73,9 @@ jobs:
             ~/.cargo/git
           key: ${{ runner.os }}-audit-${{ hashFiles('**/Cargo.lock') }}
       - name: Install cargo-audit
-        run: cargo install cargo-audit --locked || true
+        run: cargo install cargo-audit --locked
       - name: Security audit
-        run: cargo audit || true
+        run: cargo audit
 
   # gate: the org ruleset 13878864 requires a check named `gate` on every PR to main. It fails closed:
   # every needed job must end `success` (failure, cancelled and skipped all fail).
